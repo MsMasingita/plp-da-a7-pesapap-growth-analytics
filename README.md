@@ -16,24 +16,24 @@ The SQLite database `pesapap.db` contains three relational tables generated from
 
 ### 1. `users` (3,000 rows)
 Stores registered user profile and acquisition metadata.
-* **`user_id` (Primary Key, INTEGER):** Unique identifier for each registered PesaPap user (`1`–`3000`).
-* **`signup_date` (TEXT):** Account registration date (`YYYY-MM-DD`, spanning `2026-01-01` to `2026-04-30`).
-* **`county` (TEXT):** Kenyan county of registration (`Nairobi`, `Mombasa`, `Kisumu`, `Nakuru`, `Eldoret`).
-* **`acquisition_channel` (TEXT):** Marketing channel that acquired the user (`Referral`, `Social`, `Agent`, `Search`).
+- **`user_id` (Primary Key, INTEGER):** Unique identifier for each registered PesaPap user (`1`–`3000`).
+- **`signup_date` (TEXT):** Account registration date (`YYYY-MM-DD`, spanning `2026-01-01` to `2026-04-30`).
+- **`county` (TEXT):** Kenyan county of registration (`Nairobi`, `Mombasa`, `Kisumu`, `Nakuru`, `Eldoret`).
+- **`acquisition_channel` (TEXT):** Marketing channel that acquired the user (`Referral`, `Social`, `Agent`, `Search`).
 
 ### 2. `transactions` (12,000 raw rows)
 Logs individual payment transactions across PesaPap products.
-* **`txn_id` (Primary Key, INTEGER):** Unique transaction identifier (`1`–`12000`).
-* **`user_id` (Foreign Key → `users.user_id`, INTEGER):** Identifier of the user initiating the transaction.
-* **`txn_date` (TEXT):** Date of the transaction (`YYYY-MM-DD`).
-* **`product` (TEXT):** Payment product category (`Send Money`, `Airtime`, `Bill Pay`, `Merchant Pay`).
-* **`amount` (REAL):** Transaction value in Kenyan Shillings (`KES`).
+- **`txn_id` (Primary Key, INTEGER):** Unique transaction identifier (`1`–`12000`).
+- **`user_id` (Foreign Key → `users.user_id`, INTEGER):** Identifier of the user initiating the transaction.
+- **`txn_date` (TEXT):** Date of the transaction (`YYYY-MM-DD`).
+- **`product` (TEXT):** Payment product category (`Send Money`, `Airtime`, `Bill Pay`, `Merchant Pay`).
+- **`amount` (REAL):** Transaction value in Kenyan Shillings (`KES`).
 
 ### 3. `experiment` (3,000 rows)
 Tracks randomized assignment and conversion outcomes for the onboarding flow experiment.
-* **`user_id` (Primary Key & Foreign Key → `users.user_id`, INTEGER):** Unique identifier linking each experiment participant to `users`.
-* **`group` (TEXT):** Experiment arm (`A` = Control existing flow; `B` = Treatment simplified sign-up screen).
-* **`converted` (INTEGER):** Binary conversion indicator (`1` = completed onboarding conversion, `0` = did not convert).
+- **`user_id` (Primary Key & Foreign Key → `users.user_id`, INTEGER):** Unique identifier linking each experiment participant to `users`.
+- **`group` (TEXT):** Experiment arm (`A` = Control existing flow; `B` = Treatment simplified sign-up screen).
+- **`converted` (INTEGER):** Binary conversion indicator (`1` = completed onboarding conversion, `0` = did not convert).
 
 ---
 
