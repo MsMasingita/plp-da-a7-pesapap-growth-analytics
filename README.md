@@ -3,7 +3,7 @@
 ## Project Summary
 This project evaluates growth performance, customer retention, and an onboarding A/B experiment for **PesaPap**, a Kenyan digital-payments startup. Using a SQLite relational database (`pesapap.db`), SQL analytical queries, and Python (`pandas`, `numpy`, `scipy`, `seaborn`, `matplotlib`), the analysis delivers:
 1. **Data Validation:** Detection and filtering of synthetic pre-signup transaction records (`txn_date < signup_date`).
-2. **SQL Business Analytics:** Eight business queries (`a`–`h`) covering top users, product performance, acquisition channels, county rankings (`RANK()`), transaction size tiers (`CASE WHEN`), and month-over-month trends (`CTE` + `LAG`).
+2. **SQL Business Analytics:** Eight business queries (`a`–`h`) covering product performance, top counties, monthly running totals (`strftime` + window function), acquisition channels (`JOIN`), top users (`RANK()`), high-ATV products (`HAVING`), user value tiers (`CTE` + `CASE WHEN`), and month-over-month active user changes (`LAG`).
 3. **KPI Scorecard & Metric Dictionary:** Core growth metrics with standardized business definitions and formulas.
 4. **Customer Analytics:** RFM segmentation and monthly cohort retention heatmap with incomplete trailing periods flagged.
 5. **Onboarding Experiment Analysis:** Randomized A/B test evaluation comparing the existing onboarding flow (Group A) against a simplified sign-up screen (Group B).
