@@ -8,22 +8,7 @@ SELECT
 FROM transactions t
 JOIN users u ON t.user_id = u.user_id;
 
--- Business Question a: Who are the top 10 users by total valid transaction volume (KES)?
-SELECT
-    u.user_id,
-    u.county,
-    u.acquisition_channel,
-    COUNT(t.txn_id) AS txn_count,
-    SUM(t.amount) AS total_volume_kes,
-    ROUND(AVG(t.amount), 2) AS avg_txn_value_kes
-FROM transactions t
-JOIN users u ON t.user_id = u.user_id
-WHERE t.txn_date >= u.signup_date
-GROUP BY u.user_id, u.county, u.acquisition_channel
-ORDER BY total_volume_kes DESC
-LIMIT 10;
-
--- Business Question b: What is the transaction volume, count, and average transaction value (ATV) per product?
+-- Business Question a: Product performance (valid transaction count, total volume, and ATV)
 SELECT
     t.product,
     COUNT(t.txn_id) AS txn_count,
@@ -36,7 +21,39 @@ WHERE t.txn_date >= u.signup_date
 GROUP BY t.product
 ORDER BY total_volume_kes DESC;
 
--- Business Question c: How do acquisition channels compare in transacting users, volume, and ATV?
+-- Business Question b: Top counties by valid transaction volume and active user count
+SELECT
+    u.county,
+    COUNT(DISTINCT u.user_id) AS active_users,
+    COUNT(t.txn_id) AS txn_count,
+    SUM(t.amount) AS total_volume_kes,
+    ROUND(AVG(t.amount), 2) AS avg_txn_value_kes
+FROM transactions t
+JOIN users u ON t.user_id = u.user_id
+WHERE t.txn_date >= u.signup_date
+GROUP BY u.county
+ORDER BY total_volume_kes DESC;
+
+-- Business Question c: Monthly transaction volume and cumulative running total (strftime + window function)
+WITH monthly_volume AS (
+    SELECT
+        strftime('%Y-%m', t.txn_date) AS txn_month,
+        COUNT(t.txn_id) AS txn_count,
+        SUM(t.amount) AS monthly_volume_kes
+    FROM transactions t
+    JOIN users u ON t.user_id = u.user_id
+    WHERE t.txn_date >= u.signup_date
+    GROUP BY txn_month
+)
+SELECT
+    txn_month,
+    txn_count,
+    monthly_volume_kes,
+    SUM(monthly_volume_kes) OVER (ORDER BY txn_month) AS running_total_kes
+FROM monthly_volume
+ORDER BY txn_month;
+
+-- Business Question d: Acquisition channel comparison (JOIN users and valid transactions)
 SELECT
     u.acquisition_channel,
     COUNT(DISTINCT u.user_id) AS active_users,
@@ -49,79 +66,60 @@ WHERE t.txn_date >= u.signup_date
 GROUP BY u.acquisition_channel
 ORDER BY total_volume_kes DESC;
 
--- Business Question d: Which counties generated more than 1,500 valid transactions?
+-- Business Question e: Top 10 users by valid transaction volume ranked via RANK()
 SELECT
+    u.user_id,
     u.county,
-    COUNT(t.txn_id) AS txn_count,
-    SUM(t.amount) AS total_volume_kes,
-    ROUND(AVG(t.amount), 2) AS avg_txn_value_kes
-FROM transactions t
-JOIN users u ON t.user_id = u.user_id
-WHERE t.txn_date >= u.signup_date
-GROUP BY u.county
-HAVING COUNT(t.txn_id) > 1500
-ORDER BY txn_count DESC;
-
--- Business Question e: How do all counties rank by total valid transaction volume?
-SELECT
-    u.county,
-    COUNT(DISTINCT u.user_id) AS active_users,
+    u.acquisition_channel,
     COUNT(t.txn_id) AS txn_count,
     SUM(t.amount) AS total_volume_kes,
     RANK() OVER (ORDER BY SUM(t.amount) DESC) AS volume_rank
 FROM transactions t
 JOIN users u ON t.user_id = u.user_id
 WHERE t.txn_date >= u.signup_date
-GROUP BY u.county
-ORDER BY volume_rank;
+GROUP BY u.user_id, u.county, u.acquisition_channel
+ORDER BY volume_rank
+LIMIT 10;
 
--- Business Question f: How are valid transactions distributed across Small, Medium, and Large value tiers?
+-- Business Question f: High-ATV products exceeding KES 1,200 average transaction value (HAVING)
 SELECT
-    CASE
-        WHEN t.amount < 500 THEN 'Small (< 500 KES)'
-        WHEN t.amount BETWEEN 500 AND 2000 THEN 'Medium (500-2,000 KES)'
-        ELSE 'Large (> 2,000 KES)'
-    END AS txn_tier,
+    t.product,
     COUNT(t.txn_id) AS txn_count,
-    ROUND(100.0 * COUNT(t.txn_id) / SUM(COUNT(t.txn_id)) OVER (), 2) AS txn_share_pct,
     SUM(t.amount) AS total_volume_kes,
-    ROUND(100.0 * SUM(t.amount) / SUM(SUM(t.amount)) OVER (), 2) AS volume_share_pct
+    ROUND(AVG(t.amount), 2) AS avg_txn_value_kes
 FROM transactions t
 JOIN users u ON t.user_id = u.user_id
 WHERE t.txn_date >= u.signup_date
-GROUP BY txn_tier
-ORDER BY total_volume_kes DESC;
+GROUP BY t.product
+HAVING AVG(t.amount) > 1200
+ORDER BY avg_txn_value_kes DESC;
 
--- Business Question g: What is the monthly transaction volume and month-over-month (MoM) growth trend?
-WITH monthly_volume AS (
+-- Business Question g: User value tiers based on total valid spend (CTE + CASE WHEN)
+WITH user_spend AS (
     SELECT
-        strftime('%Y-%m', t.txn_date) AS txn_month,
+        u.user_id,
         COUNT(t.txn_id) AS txn_count,
-        SUM(t.amount) AS total_volume_kes
+        SUM(t.amount) AS total_spend_kes
     FROM transactions t
     JOIN users u ON t.user_id = u.user_id
     WHERE t.txn_date >= u.signup_date
-    GROUP BY txn_month
+    GROUP BY u.user_id
 )
 SELECT
-    txn_month,
-    txn_count,
-    total_volume_kes,
-    LAG(total_volume_kes) OVER (ORDER BY txn_month) AS prev_month_volume_kes,
-    total_volume_kes - LAG(total_volume_kes) OVER (ORDER BY txn_month) AS mom_change_kes,
-    ROUND(
-        100.0 * (total_volume_kes - LAG(total_volume_kes) OVER (ORDER BY txn_month))
-        / LAG(total_volume_kes) OVER (ORDER BY txn_month), 2
-    ) AS mom_growth_pct,
     CASE
-        WHEN LAG(total_volume_kes) OVER (ORDER BY txn_month) IS NULL THEN 'Baseline'
-        WHEN total_volume_kes > LAG(total_volume_kes) OVER (ORDER BY txn_month) THEN 'Growth'
-        ELSE 'Decline'
-    END AS trend_status
-FROM monthly_volume
-ORDER BY txn_month;
+        WHEN total_spend_kes >= 10000 THEN 'High Value (>= 10,000 KES)'
+        WHEN total_spend_kes >= 3000 THEN 'Mid Value (3,000-9,999 KES)'
+        ELSE 'Low Value (< 3,000 KES)'
+    END AS user_tier,
+    COUNT(user_id) AS users,
+    ROUND(100.0 * COUNT(user_id) / SUM(COUNT(user_id)) OVER (), 2) AS user_share_pct,
+    SUM(total_spend_kes) AS tier_volume_kes,
+    ROUND(100.0 * SUM(total_spend_kes) / SUM(SUM(total_spend_kes)) OVER (), 2) AS volume_share_pct
+FROM user_spend
+GROUP BY user_tier
+ORDER BY tier_volume_kes DESC;
 
--- Business Question h: How many unique users transacted each month, and how did active user count change MoM?
+-- Business Question h: Monthly active users and month-over-month (MoM) active user change (LAG)
 WITH monthly_users AS (
     SELECT
         strftime('%Y-%m', t.txn_date) AS txn_month,
