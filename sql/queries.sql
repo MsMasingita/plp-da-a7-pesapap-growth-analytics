@@ -8,7 +8,7 @@ SELECT
 FROM transactions t
 JOIN users u ON t.user_id = u.user_id;
 
--- Business Question a: Product performance (valid transaction count, total volume, and ATV)
+-- Business Question a: Total transaction value and count by product
 SELECT
     t.product,
     COUNT(t.txn_id) AS txn_count,
@@ -21,7 +21,7 @@ WHERE t.txn_date >= u.signup_date
 GROUP BY t.product
 ORDER BY total_volume_kes DESC;
 
--- Business Question b: Top counties by valid transaction volume and active user count
+-- Business Question b: Top five counties by valid transaction value
 SELECT
     u.county,
     COUNT(DISTINCT u.user_id) AS active_users,
@@ -32,9 +32,10 @@ FROM transactions t
 JOIN users u ON t.user_id = u.user_id
 WHERE t.txn_date >= u.signup_date
 GROUP BY u.county
-ORDER BY total_volume_kes DESC;
+ORDER BY total_volume_kes DESC
+LIMIT 5;
 
--- Business Question c: Monthly transaction volume and cumulative running total (strftime + window function)
+-- Business Question c: Monthly transaction value and running total using strftime and a window function
 WITH monthly_volume AS (
     SELECT
         strftime('%Y-%m', t.txn_date) AS txn_month,
@@ -53,7 +54,7 @@ SELECT
 FROM monthly_volume
 ORDER BY txn_month;
 
--- Business Question d: Acquisition channel comparison (JOIN users and valid transactions)
+-- Business Question d: Value by acquisition channel using a JOIN
 SELECT
     u.acquisition_channel,
     COUNT(DISTINCT u.user_id) AS active_users,
@@ -66,7 +67,7 @@ WHERE t.txn_date >= u.signup_date
 GROUP BY u.acquisition_channel
 ORDER BY total_volume_kes DESC;
 
--- Business Question e: Top 10 users by valid transaction volume ranked via RANK()
+-- Business Question e: Top ten users by value with RANK()
 SELECT
     u.user_id,
     u.county,
@@ -81,7 +82,7 @@ GROUP BY u.user_id, u.county, u.acquisition_channel
 ORDER BY volume_rank
 LIMIT 10;
 
--- Business Question f: High-ATV products exceeding KES 1,200 average transaction value (HAVING)
+-- Business Question f: Products whose average transaction exceeds KES 1,300 using HAVING
 SELECT
     t.product,
     COUNT(t.txn_id) AS txn_count,
@@ -91,10 +92,10 @@ FROM transactions t
 JOIN users u ON t.user_id = u.user_id
 WHERE t.txn_date >= u.signup_date
 GROUP BY t.product
-HAVING AVG(t.amount) > 1200
+HAVING AVG(t.amount) > 1300
 ORDER BY avg_txn_value_kes DESC;
 
--- Business Question g: User value tiers based on total valid spend (CTE + CASE WHEN)
+-- Business Question g: Number of users in each value tier (High >= 10,000, Medium >= 4,000, otherwise Low) using CTE and CASE WHEN
 WITH user_spend AS (
     SELECT
         u.user_id,
@@ -108,8 +109,8 @@ WITH user_spend AS (
 SELECT
     CASE
         WHEN total_spend_kes >= 10000 THEN 'High Value (>= 10,000 KES)'
-        WHEN total_spend_kes >= 3000 THEN 'Mid Value (3,000-9,999 KES)'
-        ELSE 'Low Value (< 3,000 KES)'
+        WHEN total_spend_kes >= 4000 THEN 'Medium Value (4,000-9,999 KES)'
+        ELSE 'Low Value (< 4,000 KES)'
     END AS user_tier,
     COUNT(user_id) AS users,
     ROUND(100.0 * COUNT(user_id) / SUM(COUNT(user_id)) OVER (), 2) AS user_share_pct,
@@ -119,7 +120,7 @@ FROM user_spend
 GROUP BY user_tier
 ORDER BY tier_volume_kes DESC;
 
--- Business Question h: Monthly active users and month-over-month (MoM) active user change (LAG)
+-- Business Question h: Month-over-month change in active users (COUNT(DISTINCT user_id)) using LAG
 WITH monthly_users AS (
     SELECT
         strftime('%Y-%m', t.txn_date) AS txn_month,
